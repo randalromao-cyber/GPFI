@@ -383,10 +383,10 @@ function App(){
   },[user,users,cols]);
   const pends=useCallback(()=>{
     if(!user)return[];
-    if(user.role==="encarregado")return trfs.filter(t=>{const u=users.find(x=>x.id===t.uid);return u&&u.unid===user.unid&&t.status==="pend"&&u.sup_id===user.id;});
-    if(user.role==="gerente")return trfs.filter(t=>{const u=users.find(x=>x.id===t.uid);return u&&u.unid===user.unid&&(t.status==="pend"||t.status==="ap_enc");});
+    if(user.role==="encarregado")return trfs.filter(t=>{const u=users.find(x=>x.id===t.uid);return t.comp===comp&&u&&u.unid===user.unid&&t.status==="pend"&&u.sup_id===user.id;});
+    if(user.role==="gerente")return trfs.filter(t=>{const u=users.find(x=>x.id===t.uid);return t.comp===comp&&u&&u.unid===user.unid&&(t.status==="pend"||t.status==="ap_enc");});
     return[];
-  },[user,trfs,users]);
+  },[user,trfs,users,comp]);
 
   async function doLogin(){
     if(!lf.email.trim()||!lf.pw.trim()){setLE("Preencha o e-mail e a senha.");return;}
@@ -735,7 +735,7 @@ function extrairTarefaExec(obs){
   return m?m[1].trim():obs;
 }
 
-function Val({user,trfs,setT,users,pends,notify}){
+function Val({user,trfs,setT,users,pends,notify,comp}){
   const[obs,setObs]=useState({});
   const[obsTodas,setObsTodas]=useState("");
   const[selCol,setSelCol]=useState("todos");
@@ -773,6 +773,11 @@ function Val({user,trfs,setT,users,pends,notify}){
   async function aplicar(ids,tipo,motivo){
     const mot=(motivo||"").trim();
     if(tipo==="rej"&&!mot){notify("Informe o motivo para rejeitar.","err");return false;}
+    if(ids.some(id=>trfs.find(t=>t.id===id)?.comp!==comp)){notify("Competência encerrada: tarefas dela não podem mais ser validadas.","err");return false;}
+    try{
+      const cfg=await sb("GET","config","chave=eq.comp_ativa");
+      if(Array.isArray(cfg)&&cfg.length&&cfg[0].valor!==comp){notify("A competência ativa mudou para "+fmtComp(cfg[0].valor)+". Recarregue a página antes de validar.","err");return false;}
+    }catch(e){}
     const ns=tipo==="ap"?(user.role==="encarregado"?"ap_enc":"ap_ger"):"rej";
     const motivoFinal=tipo==="rej"?motivoComAutor(mot):"";
     const oks=[],falhas=[];
